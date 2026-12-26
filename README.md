@@ -120,12 +120,14 @@ so several upstream features are traded away to fund APRS + mailbox/map:
 
 ## Main features and improvements from F4HWN:
 
+> **Edition note (5B4ANU v1):** the list below is the inherited upstream feature list. Items marked † are **disabled in this edition** (flash budget — see "Removed / disabled" in the APRS section above); everything else applies as written.
+
 * several firmware versions:
-    * Bandscope (with spectrum analyzer made by Fagci),
-    * Broadcast (with commercial FM radio support),
-    * Basic (with spectrum analyzer and commercial FM radios support, but without certain functions such as Vox, Aircopy, etc.),
-    * RescueOps (specifically designed for first responders: firefighters, sea rescue, mountain rescue),
-    * Game (with a small breakout game),
+    * Bandscope (with spectrum analyzer made by Fagci) †,
+    * Broadcast (with commercial FM radio support) †,
+    * Basic (with spectrum analyzer and commercial FM radios support, but without certain functions such as Vox, Aircopy, etc.) †,
+    * RescueOps (specifically designed for first responders: firefighters, sea rescue, mountain rescue) †,
+    * Game (with a small breakout game) †,
 * improve default power settings level: 
     * Low1 to Low5 (<~20mW, ~125mW, ~250mW, ~500mW, ~1W), 
     * Mid ~2W, 
@@ -133,7 +135,7 @@ so several upstream features are traded away to fund APRS + mailbox/map:
     * User (see SetPwr),
 * improve S-Meter (IARU Region 1 Technical Recommendation R.1 for VHF/UHF - [read more](https://hamwaves.com/decibel/en/)),
    * S-Meter (S0/S9) Level EEPROM settings that were introduced in the Egzumer firmware are now ignored and replaced by hardcoded values to comply with the IARU Recommendation.     
-* improve bandscope (Spectrum Analyser):
+* improve bandscope (Spectrum Analyser) †:
     * add channel name,
     * add save of some spectrum parameters,
 * improve UI: 
@@ -153,7 +155,7 @@ so several upstream features are traded away to fund APRS + mailbox/map:
     * rename BltTRX to BLTxRx,
     * improve memory channel input,
     * improve keyboard frequency input,
-    * add percent and gauge to Air Copy,
+    * add percent and gauge to Air Copy †,
     * improve audio bar,
     * and more...
 * new menu entries and changes:
@@ -198,7 +200,7 @@ so several upstream features are traded away to fund APRS + mailbox/map:
         * scan lists [1, 2, 3],
         * scan all (all channels with or without list),
     * add scan list shortcuts,
-* add resume mode on startup (scan, bandscope and broadcast FM),
+* add resume mode on startup (scan, bandscope and broadcast FM) †,
 * new actions:
     * RX MODE,
     * MAIN ONLY,
@@ -224,7 +226,7 @@ so several upstream features are traded away to fund APRS + mailbox/map:
     * clean display on startup,
     * no more PWM noise,
     * and more...
-* enabled AIR COPY
+* enabled AIR COPY †
 * disabled ENABLE_DTMF_CALLING,
 * disabled SCRAMBLER,
 * remove 200Tx, 350Tx and 500Tx,
@@ -245,11 +247,11 @@ so several upstream features are traded away to fund APRS + mailbox/map:
    * configurable button function selectable from menu
    * battery percentage/voltage on status bar, selectable from menu
    * longer backlight times
-   * mic bar
-   * RSSI s-meter
+   * mic bar (numeric readout in this edition)
+   * RSSI s-meter (numeric readout in this edition)
    * more frequency steps
    * squelch more sensitive
-* fagci spectrum analyzer (**F+5** to turn on)
+* fagci spectrum analyzer (**F+5** to turn on) † — disabled in this edition (flash budget, see above)
 * some other mods introduced by me:
    * SSB demodulation (adopted from fagci)
    * backlight dimming
@@ -294,6 +296,13 @@ clang may be used but isn't fully supported. Resulting binaries may also be bigg
 You can get it from: https://releases.llvm.org/download.html
 
 ## Building
+
+> **This fork:** build with plain `make` (Custom defaults) or
+> `./compile-with-docker.sh custom`. The upstream docker variants
+> (bandscope/broadcast/basic/game/rescueops) enable spectrum/FM/game
+> features that **overflow the 61,440-byte flash** alongside the APRS
+> suite in this tree — treat them as upstream leftovers, not tested
+> configurations.
 
 ### Github Codespace build method
 
