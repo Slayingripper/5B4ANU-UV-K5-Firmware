@@ -412,7 +412,15 @@ You may obtain a copy of the License at
 
 ## Example changes/updates
 
-Here are a few photos.
+New in 5B4ANU v1, relative to upstream `fbcf26d`: native APRS TX/RX with
+8-packet mailbox (status-bar mail icon + RxMsg viewer with Cyprus map and
+position marker), stall-decode RX fix, `REG_51` restore after APRS TX,
+numeric RSSI/mic readouts instead of bar graphs, and 5B4ANU v1 version
+branding. Disabled for flash budget: spectrum analyser, small-bold font
+(see "Removed / disabled" in the APRS section above).
+
+Here are a few photos from this build (emulator), plus upstream reference
+shots for features retained from F4HWN:
 
 |![Main Only and Dual RX Respond](https://github.com/armel/uv-k5-firmware-custom-feat-F4HWN/blob/main/photos/IMG_3291.png)|
 |:--:|
@@ -429,6 +437,6 @@ Here are a few photos.
 | Some new menu entries |
 
 
-|![Main Only and Spectrum Analyzer](https://github.com/armel/uv-k5-firmware-custom-feat-F4HWN/blob/main/photos/IMG_3293.png)|
-|:--:|
-| Main Only and Spectrum Analyzer |
+|![APRS decode overlay](screenshots/aprs_decode_overlay.png)|![Cyprus map viewer](screenshots/aprs_map_viewer.png)|![Text packet viewer](screenshots/aprs_text_viewer.png)|
+|:--:|:--:|:--:|
+| APRS decode overlay + mail icon | RxMsg viewer: Cyprus map + marker | RxMsg viewer: text packet |
