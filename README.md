@@ -54,7 +54,13 @@ enabled by default):
   waiting, and MENU → RxMsg opens a viewer (UP/DN pages) that renders
   position packets on a schematic Cyprus map with a location marker.
   Replace the map with your own area using `tools/make_aprs_map.py` —
-  see [APRS_MAP.md](APRS_MAP.md) (includes screenshots).
+  see [APRS_MAP.md](APRS_MAP.md).
+
+![APRS decode overlay](screenshots/aprs_decode_overlay.png) ![Cyprus map viewer](screenshots/aprs_map_viewer.png) ![Text packet viewer](screenshots/aprs_text_viewer.png)
+
+*From left: decode overlay on the main screen (mail icon lit), RxMsg viewer
+with Cyprus map + position marker, RxMsg viewer for a text-only packet.*
+
 * **Emulator testing**: the `emulator/` directory includes a GUI emulator with
   BK4819 Bell 202 tone capture and FSK RX injection / loopback, plus
   `aprs_test.py`.  See [emulator/APRS.md](emulator/APRS.md) for usage, menu
@@ -308,7 +314,7 @@ You can get it from: https://releases.llvm.org/download.html
 
 This is the least demanding option as you don't have to install enything on your computer. All you need is Github account.
 
-1. Go to https://github.com/armel/uv-k5-firmware-custom
+1. Go to https://github.com/Slayingripper/5B4ANU-UV-K5-Firmware
 1. Click green `Code` button
 1. Change tab from `Local` to `Codespace`
 1. Click green `Create codespace on main` button
@@ -331,7 +337,7 @@ This is the least demanding option as you don't have to install enything on your
 
 ### Docker build method
 
-If you have docker installed you can use [compile-with-docker.bat](./compile-with-docker.bat) (Windows) or [compile-with-docker.sh](./compile-with-docker.sh) (Linux/Mac), the output files are created in `compiled-firmware` folder. This method gives significantly smaller binaries, I've seen differences up to 1kb, so it can fit more functionalities this way. The challenge can be (or not) installing docker itself. 
+If you have docker installed you can use [compile-with-docker.bat](./compile-with-docker.bat) (Windows) or [compile-with-docker.sh](./compile-with-docker.sh) (Linux/Mac), the output files are created in `compiled-firmware` folder. In this fork run `./compile-with-docker.sh custom` (running it with no argument also defaults to `custom`); the upstream bandscope/broadcast/basic/game/rescueops variants overflow flash with the APRS suite — see the note at the top of this Building section. This method gives significantly smaller binaries, I've seen differences up to 1kb, so it can fit more functionalities this way. The challenge can be (or not) installing docker itself. 
 
 > [!TIP]
 > On Linux/Mac, you may need to uncomment and customize the DOCKER_NETWORK environment variable at the beginning of the [compile-with-docker.sh](./compile-with-docker.sh) script. Note: this can introduce security risks by removing network isolation. However, if you encounter issues and are using a specific network environment (with a proxy or a firewall), this may help.

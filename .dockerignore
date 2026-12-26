@@ -1,0 +1,15 @@
+.git
+**/*.o
+**/*.d
+f4hwn
+f4hwn.bin
+f4hwn.packed.bin
+f4hwn_*.bin
+ta1js.bin
+firmware.bin
+firmware.packed.bin
+compiled-firmware/
+emulator/.venv/
+emulator/eeprom.bin
+**/__pycache__/
+*.pyc

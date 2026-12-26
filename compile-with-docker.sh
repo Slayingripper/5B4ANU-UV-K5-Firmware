@@ -173,8 +173,8 @@ game() {
 # ------------------ MENU ------------------
 
 case "$1" in
+    ""|custom) custom ;;
     clean) clean ;;
-    custom) custom ;;
     standard) standard ;;
     bandscope) bandscope ;;
     broadcast) broadcast ;;
@@ -189,7 +189,7 @@ case "$1" in
         game
         ;;
     *)
-        echo "Usage: BASE=alpine:<tag> $0 {clean|custom|standard|bandscope|broadcast|basic|rescueops|game|all}"
+        echo "Usage: BASE=alpine:<tag> $0 [custom] {clean|custom|standard|bandscope|broadcast|basic|rescueops|game|all}  (no argument = custom)"
         echo "Examples: BASE=alpine:3.22 … | BASE=alpine:3.21 … | BASE=alpine:3.19 … | BASE=alpine:edge …"
         exit 1
         ;;
