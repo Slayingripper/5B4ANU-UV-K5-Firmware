@@ -19,7 +19,7 @@ ENABLE_FLASHLIGHT               ?= 1
 # ---- CUSTOM MODS ----
 ENABLE_SPECTRUM                 ?= 0
 ENABLE_BIG_FREQ                 ?= 1
-ENABLE_SMALL_BOLD               ?= 1
+ENABLE_SMALL_BOLD               ?= 0
 ENABLE_CUSTOM_MENU_LAYOUT       ?= 1
 ENABLE_KEEP_MEM_NAME            ?= 1
 ENABLE_WIDE_RX                  ?= 1
@@ -40,6 +40,7 @@ ENABLE_REDUCE_LOW_MID_TX_POWER  ?= 0
 ENABLE_BYP_RAW_DEMODULATORS     ?= 0
 ENABLE_BLMIN_TMP_OFF            ?= 0
 ENABLE_SCAN_RANGES              ?= 1
+ENABLE_APRS                     ?= 1
 
 # ---- CONTRIB MODS ----
 
@@ -177,6 +178,9 @@ endif
 ifeq ($(ENABLE_AM_FIX), 1)
 	OBJS += am_fix.o
 endif
+ifeq ($(ENABLE_APRS), 1)
+	OBJS += app/aprs.o
+endif
 OBJS += audio.o
 OBJS += bitmaps.o
 OBJS += board.o
@@ -246,8 +250,8 @@ ifeq ($(ENABLE_FEAT_F4HWN),1)
 	AUTHOR_STRING_1 ?= EGZUMER
 	VERSION_STRING_1 ?= v0.22
 
-	AUTHOR_STRING_2 ?= F4HWN
-	VERSION_STRING_2 ?= v4.3
+	AUTHOR_STRING_2 ?= 5B4ANU
+	VERSION_STRING_2 ?= v1
 
 	EDITION_STRING ?= Custom
 
@@ -383,6 +387,9 @@ ifeq ($(ENABLE_NO_CODE_SCAN_TIMEOUT),1)
 endif
 ifeq ($(ENABLE_AM_FIX),1)
 	CFLAGS  += -DENABLE_AM_FIX
+endif
+ifeq ($(ENABLE_APRS),1)
+	CFLAGS  += -DENABLE_APRS
 endif
 ifeq ($(ENABLE_AM_FIX_SHOW_DATA),1)
 	CFLAGS  += -DENABLE_AM_FIX_SHOW_DATA

@@ -23,7 +23,11 @@
 #include "app/generic.h"
 #include "app/menu.h"
 #include "app/scanner.h"
+#ifdef ENABLE_APRS
+    #include "app/aprs.h"
+#endif
 #include "audio.h"
+#include "functions.h"
 #include "board.h"
 #include "bsp/dp32g030/gpio.h"
 #include "driver/backlight.h"
@@ -47,6 +51,59 @@
 #endif
 
 uint8_t gUnlockAllTxConfCnt;
+
+#ifdef ENABLE_APRS
+// APRS editable fields: returns max length (0 = not an APRS text field).
+// dot_pos >= 0 marks a numeric field (no dot auto-skip; value is just a flag).
+static const char APRS_PairCharset[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ -./?!@:,'";
+static uint8_t aprs_pair_first = 0xFF;
+static char    aprs_pair_orig  = ' ';
+
+static int APRS_EditMaxLen(int id, int *numeric)
+{
+    int len = 0;
+    int num = -1;
+    switch (id) {
+        case MENU_APRS_CALL: len = APRS_CALLSIGN_MAX_LEN; break;
+        case MENU_APRS_CMNT: len = APRS_COMMENT_MAX_LEN; break;
+        case MENU_APRS_LOC:  len = 15; num = 1; break;
+        default: break;
+    }
+    if (numeric)
+        *numeric = num;
+    return len;
+}
+
+static char APRS_EditPlaceholder(int menu_id)
+{
+    return (menu_id == MENU_APRS_LOC) ? '0' : ' ';
+}
+
+static void APRS_BuildLocCode(char out[16])
+{
+    int32_t lat = gEeprom.APRS_LATITUDE;
+    int32_t lon = gEeprom.APRS_LONGITUDE;
+    if (lat < -90000000)  lat = -90000000;
+    if (lat >  90000000)  lat =  90000000;
+    if (lon < -180000000) lon = -180000000;
+    if (lon >  180000000) lon =  180000000;
+    uint32_t la = (uint32_t)((lat + 90000000) / 100);
+    uint32_t lo = (uint32_t)((lon + 180000000) / 100);
+    for (int i = 6; i >= 0; i--) {
+        out[i] = (char)('0' + la % 10);
+        la /= 10;
+    }
+    for (int i = 6; i >= 0; i--) {
+        out[7 + i] = (char)('0' + lo % 10);
+        lo /= 10;
+    }
+    uint32_t sum = 0;
+    for (int i = 0; i < 14; i++)
+        sum += (uint32_t)(i + 1) * (uint32_t)(out[i] - '0');
+    out[14] = (char)('0' + (sum % 10));
+    out[15] = 0;
+}
+#endif
 
 #ifdef ENABLE_F_CAL_MENU
     void writeXtalFreqCal(const int32_t value, const bool update_eeprom)
@@ -371,6 +428,18 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             //*pMin = 0;
             *pMax = 2;
             break;
+
+#ifdef ENABLE_APRS
+        case MENU_APRS_ON:
+            *pMax = 1;
+            break;
+        case MENU_APRS_INTV:
+            *pMax = 60;
+            break;
+        case MENU_APRS_SSID:
+            *pMax = 15;
+            break;
+#endif
 
         case MENU_F1SHRT:
         case MENU_F1LONG:
@@ -893,6 +962,99 @@ void MENU_AcceptSetting(void)
             gEeprom.BATTERY_TYPE = gSubMenuSelection;
             break;
 
+#ifdef ENABLE_APRS
+        case MENU_APRS_ON:
+            gEeprom.APRS_ON = (gSubMenuSelection != 0);
+            APRS_ResetBeaconTimer();
+            gSchedulePowerSave = false;
+            if (gEeprom.APRS_ON) {
+                if (gCurrentFunction == FUNCTION_POWER_SAVE)
+                    FUNCTION_Select(FUNCTION_FOREGROUND);
+            } else {
+                APRS_StopListening();
+            }
+            SETTINGS_SaveAPRS();
+            break;
+
+        case MENU_APRS_INTV:
+            gEeprom.APRS_INTERVAL = (uint8_t)gSubMenuSelection;
+            APRS_ResetBeaconTimer();
+            SETTINGS_SaveAPRS();
+            break;
+
+        case MENU_APRS_SSID:
+            gEeprom.APRS_SSID = (uint8_t)(gSubMenuSelection & 0x0F);
+            SETTINGS_SaveAPRS();
+            break;
+
+        case MENU_APRS_CALL: {
+            char call[APRS_CALLSIGN_MAX_LEN + 1];
+            uint8_t n = 0;
+            for (uint8_t i = 0; i < APRS_CALLSIGN_MAX_LEN; i++) {
+                char c = edit[i];
+                if (c == 0 || c == ' ')
+                    break;
+                if (c >= 'a' && c <= 'z')
+                    c = (char)(c - 'a' + 'A');
+                if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z'))
+                    call[n++] = c;
+            }
+            if (n > 0) {
+                call[n] = 0;
+                memset(gEeprom.APRS_CALLSIGN, 0, sizeof(gEeprom.APRS_CALLSIGN));
+                memcpy(gEeprom.APRS_CALLSIGN, call, (size_t)n + 1u);
+                SETTINGS_SaveAPRS();
+            }
+            break;
+        }
+
+        case MENU_APRS_CMNT: {
+            uint8_t n = 0;
+            for (uint8_t i = 0; i < APRS_COMMENT_MAX_LEN; i++) {
+                char c = edit[i];
+                if (c == 0)
+                    break;
+                if ((uint8_t)c < 32 || (uint8_t)c > 126)
+                    c = ' ';
+                gEeprom.APRS_COMMENT[n++] = c;
+            }
+            while (n > 0 && gEeprom.APRS_COMMENT[n - 1] == ' ')
+                n--;
+            // Nothing typed: keep the old comment
+            if (n > 0) {
+                gEeprom.APRS_COMMENT[n] = 0;
+                for (uint8_t i = n + 1; i < sizeof(gEeprom.APRS_COMMENT); i++)
+                    gEeprom.APRS_COMMENT[i] = 0;
+                SETTINGS_SaveAPRS();
+            }
+            break;
+        }
+
+        case MENU_APRS_LOC: {
+            uint32_t sum = 0, la = 0, lo = 0;
+            bool ok = true;
+            for (uint8_t i = 0; i < 15 && ok; i++) {
+                const char c = edit[i];
+                if (c < '0' || c > '9') { ok = false; break; }
+                const uint8_t d = (uint8_t)(c - '0');
+                if (i < 7)
+                    la = la * 10u + d;
+                else if (i < 14)
+                    lo = lo * 10u + d;
+                if (i < 14)
+                    sum += (uint32_t)(i + 1) * d;
+                else if ((sum % 10u) != d)
+                    ok = false;
+            }
+            if (ok && la <= 1800000u && lo <= 3600000u) {
+                gEeprom.APRS_LATITUDE  = (int32_t)(la * 100u) - 90000000;
+                gEeprom.APRS_LONGITUDE = (int32_t)(lo * 100u) - 180000000;
+                SETTINGS_SaveAPRS();
+            }
+            break;
+        }
+#endif
+
         case MENU_F1SHRT:
         case MENU_F1LONG:
         case MENU_F2SHRT:
@@ -1334,6 +1496,22 @@ void MENU_ShowCurrentSetting(void)
             gSubMenuSelection = gEeprom.BATTERY_TYPE;
             break;
 
+#ifdef ENABLE_APRS
+        case MENU_APRS_ON:
+            gSubMenuSelection = gEeprom.APRS_ON ? 1 : 0;
+            break;
+        case MENU_APRS_INTV:
+            gSubMenuSelection = gEeprom.APRS_INTERVAL;
+            break;
+        case MENU_APRS_SSID:
+            gSubMenuSelection = gEeprom.APRS_SSID;
+            break;
+        case MENU_APRS_TX:
+        case MENU_APRS_RX:
+            gSubMenuSelection = 0;
+            break;
+#endif
+
         case MENU_F1SHRT:
         case MENU_F1LONG:
         case MENU_F2SHRT:
@@ -1433,6 +1611,48 @@ static void MENU_Key_0_to_9(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         return;
 
     gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+
+#ifdef ENABLE_APRS
+    if (gIsInSubMenu && edit_index >= 0 && Key <= KEY_9)
+    {
+        const int id = UI_MENU_GetCurrentMenuId();
+        int numeric;
+        const int max_len = APRS_EditMaxLen(id, &numeric);
+        if (max_len > 0)
+        {
+            if (edit_index >= max_len)
+                edit_index = max_len - 1;
+            const uint8_t d = (uint8_t)(Key - KEY_0);
+            if (numeric >= 0)
+            {   // numeric field (location code): digit goes straight in
+                edit[edit_index] = (char)('0' + d);
+                if (++edit_index >= max_len)
+                    edit_index = max_len - 1;
+            }
+            else if (aprs_pair_first == 0xFF)
+            {   // text field: first digit starts a two-digit character code
+                aprs_pair_first = d;
+                aprs_pair_orig  = edit[edit_index];
+                edit[edit_index] = (char)('0' + d);
+            }
+            else
+            {   // second digit completes the character
+                const uint8_t v = (uint8_t)(aprs_pair_first * 10u + d);
+                aprs_pair_first = 0xFF;
+                if (v < sizeof(APRS_PairCharset) - 1)
+                {
+                    edit[edit_index] = APRS_PairCharset[v];
+                    if (++edit_index >= max_len)
+                        edit_index = max_len - 1;
+                }
+                else
+                    edit[edit_index] = aprs_pair_orig;
+            }
+            gRequestDisplayScreen = DISPLAY_MENU;
+            return;
+        }
+    }
+#endif
 
     if (UI_MENU_GetCurrentMenuId() == MENU_MEM_NAME && edit_index >= 0)
     {   // currently editing the channel name
@@ -1601,6 +1821,22 @@ static void MENU_Key_EXIT(bool bKeyPressed, bool bKeyHeld)
 
     gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
 
+#ifdef ENABLE_APRS
+    if (gIsInSubMenu && edit_index > 0)
+    {
+        const int id = UI_MENU_GetCurrentMenuId();
+        int numeric;
+        if (APRS_EditMaxLen(id, &numeric) > 0)
+        {
+            edit_index--;
+            edit[edit_index] = APRS_EditPlaceholder(id);
+            aprs_pair_first = 0xFF;
+            gRequestDisplayScreen = DISPLAY_MENU;
+            return;
+        }
+    }
+#endif
+
     if (!gCssBackgroundScan)
     {
         /* Backlight related menus set full brightness. Set it back to the configured value,
@@ -1668,6 +1904,18 @@ static void MENU_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
             if (UI_MENU_GetCurrentMenuId() != MENU_SCR)
                 gAnotherVoiceID = MenuList[gMenuCursor].voice_id;
         #endif
+#ifdef ENABLE_APRS
+        if (UI_MENU_GetCurrentMenuId() == MENU_APRS_TX)
+        {
+            APRS_TransmitNow();
+            return;
+        }
+        if (UI_MENU_GetCurrentMenuId() == MENU_APRS_RX)
+        {
+            APRS_OpenRxViewer();
+            return;
+        }
+#endif
         if (UI_MENU_GetCurrentMenuId() == MENU_UPCODE 
             || UI_MENU_GetCurrentMenuId() == MENU_DWCODE 
 #ifdef ENABLE_DTMF_CALLING 
@@ -1730,6 +1978,46 @@ static void MENU_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
             }
         }
     }
+
+#ifdef ENABLE_APRS
+    if (gIsInSubMenu)
+    {
+        const int id = UI_MENU_GetCurrentMenuId();
+        int numeric;
+        const int max_len = APRS_EditMaxLen(id, &numeric);
+        if (max_len > 0)
+        {
+            if (edit_index < 0)
+            {   // enter APRS field edit mode
+                const char fill = APRS_EditPlaceholder(id);
+                memset(edit, fill, sizeof(edit));
+                if (id == MENU_APRS_LOC)
+                    APRS_BuildLocCode(edit);
+                else
+                    memset(edit, fill, (size_t)max_len);
+                edit[max_len] = 0;
+                memset(edit + max_len + 1, 0, sizeof(edit) - (size_t)max_len - 1);
+                edit_index = 0;
+                aprs_pair_first = 0xFF;
+                memcpy(edit_original, edit, sizeof(edit_original));
+                return;
+            }
+            else
+            {   // MENU saves the field immediately
+                if (aprs_pair_first != 0xFF && !numeric)
+                {
+                    edit[edit_index] = aprs_pair_orig;
+                    aprs_pair_first = 0xFF;
+                }
+                gFlagAcceptSetting  = true;
+                gAskForConfirmation = 0;
+                gIsInSubMenu        = false;
+                edit_index          = -1;
+                return;
+            }
+        }
+    }
+#endif
 
     // exiting the sub menu
 
@@ -1798,6 +2086,22 @@ static void MENU_Key_STAR(const bool bKeyPressed, const bool bKeyHeld)
 
     gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
 
+#ifdef ENABLE_APRS
+    if (gIsInSubMenu && edit_index >= 0)
+    {
+        const int id = UI_MENU_GetCurrentMenuId();
+        int numeric;
+        if (APRS_EditMaxLen(id, &numeric) > 0)
+        {   // move cursor right without changing the character
+            aprs_pair_first = 0xFF;
+            if (edit_index < APRS_EditMaxLen(id, NULL) - 1)
+                edit_index++;
+            gRequestDisplayScreen = DISPLAY_MENU;
+            return;
+        }
+    }
+#endif
+
     if (UI_MENU_GetCurrentMenuId() == MENU_MEM_NAME && edit_index >= 0)
     {   // currently editing the channel name
 
@@ -1845,6 +2149,55 @@ static void MENU_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
     uint8_t VFO;
     uint8_t Channel;
     bool    bCheckScanList;
+
+#ifdef ENABLE_APRS
+    if (gIsInSubMenu && edit_index >= 0 && Direction != 0)
+    {
+        const int id = UI_MENU_GetCurrentMenuId();
+        int numeric;
+        const int max_len = APRS_EditMaxLen(id, &numeric);
+        if (max_len > 0 && (bKeyPressed || bKeyHeld))
+        {
+            if (edit_index >= max_len)
+                edit_index = max_len - 1;
+            aprs_pair_first = 0xFF;
+            if (numeric >= 0)
+            {   // numeric field: cycle digit 0-9
+                int digit = (edit[edit_index] >= '0' && edit[edit_index] <= '9')
+                          ? (edit[edit_index] - '0') : 0;
+                digit += Direction;
+                if (digit < 0) digit = 9;
+                if (digit > 9) digit = 0;
+                edit[edit_index] = (char)('0' + digit);
+            }
+            else if (id == MENU_APRS_CALL)
+            {   // callsign charset: space, digits, A-Z
+                static const char allowed[] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+                char c = edit[edit_index];
+                if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+                int idx = 0;
+                while (allowed[idx] && allowed[idx] != c) idx++;
+                if (!allowed[idx]) idx = 0;
+                idx += Direction;
+                const int len = (int)strlen(allowed);
+                if (idx < 0) idx = len - 1;
+                if (idx >= len) idx = 0;
+                edit[edit_index] = allowed[idx];
+            }
+            else
+            {   // comment: printable ASCII cycling
+                char c = edit[edit_index];
+                if (c < 32 || c > 126) c = ' ';
+                c = (char)(c + Direction);
+                if (c < 32) c = 126;
+                if (c > 126) c = 32;
+                edit[edit_index] = c;
+            }
+            gRequestDisplayScreen = DISPLAY_MENU;
+            return;
+        }
+    }
+#endif
 
     if (UI_MENU_GetCurrentMenuId() == MENU_MEM_NAME && gIsInSubMenu && edit_index >= 0)
     {   // change the character
@@ -1988,6 +2341,27 @@ void MENU_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             MENU_Key_STAR(bKeyPressed, bKeyHeld);
             break;
         case KEY_F:
+#ifdef ENABLE_APRS
+            if (gIsInSubMenu && edit_index >= 0)
+            {
+                const int id = UI_MENU_GetCurrentMenuId();
+                int numeric;
+                const int max_len = APRS_EditMaxLen(id, &numeric);
+                if (max_len > 0)
+                {
+                    if (!bKeyHeld && bKeyPressed && numeric < 0)
+                    {
+                        gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+                        edit[edit_index] = ' ';
+                        aprs_pair_first = 0xFF;
+                        if (++edit_index >= max_len)
+                            edit_index = max_len - 1;
+                        gRequestDisplayScreen = DISPLAY_MENU;
+                    }
+                    break;
+                }
+            }
+#endif
             if (UI_MENU_GetCurrentMenuId() == MENU_MEM_NAME && edit_index >= 0)
             {   // currently editing the channel name
                 if (!bKeyHeld && bKeyPressed)

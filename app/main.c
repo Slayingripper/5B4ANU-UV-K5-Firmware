@@ -26,6 +26,9 @@
 #include "app/generic.h"
 #include "app/main.h"
 #include "app/scanner.h"
+#ifdef ENABLE_APRS
+    #include "app/aprs.h"
+#endif
 
 #ifdef ENABLE_SPECTRUM
 #include "app/spectrum.h"
@@ -602,6 +605,13 @@ static void MAIN_Key_EXIT(bool bKeyPressed, bool bKeyHeld)
     if (!bKeyHeld && bKeyPressed) { // exit key pressed
         gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
 
+#ifdef ENABLE_APRS
+        if (gScreenToDisplay == DISPLAY_APRS_RX) {
+            gRequestDisplayScreen = DISPLAY_MAIN;
+            return;
+        }
+#endif
+
 #ifdef ENABLE_DTMF_CALLING
         if (gDTMF_CallState != DTMF_CALL_STATE_NONE && gCurrentFunction != FUNCTION_TRANSMIT)
         {   // clear CALL mode being displayed
@@ -661,6 +671,11 @@ static void MAIN_Key_EXIT(bool bKeyPressed, bool bKeyHeld)
 
 static void MAIN_Key_MENU(bool bKeyPressed, bool bKeyHeld)
 {
+#ifdef ENABLE_APRS
+    if (gScreenToDisplay == DISPLAY_APRS_RX)
+        return;  // viewer: ignore MENU (incl. release, which would reopen menu)
+#endif
+
     if (bKeyPressed && !bKeyHeld) // menu key pressed
         gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
 
@@ -829,6 +844,16 @@ static void MAIN_Key_STAR(bool bKeyPressed, bool bKeyHeld)
 
 static void MAIN_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
 {
+#ifdef ENABLE_APRS
+    if (gScreenToDisplay == DISPLAY_APRS_RX) {
+        if (bKeyPressed && !bKeyHeld) {
+            APRS_RxViewMove(Direction);
+            gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+            gUpdateDisplay = true;
+        }
+        return;
+    }
+#endif
 
 #ifdef ENABLE_FEAT_F4HWN // Set Squelch F + UP or Down
     if(gWasFKeyPressed) {

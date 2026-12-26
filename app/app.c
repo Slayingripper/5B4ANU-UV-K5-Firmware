@@ -40,6 +40,9 @@
 #ifdef ENABLE_UART
     #include "app/uart.h"
 #endif
+#ifdef ENABLE_APRS
+    #include "app/aprs.h"
+#endif
 #include "ARMCM0.h"
 #include "audio.h"
 #include "board.h"
@@ -97,6 +100,10 @@ void (*ProcessKeysFunctions[])(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) 
 
 #ifdef ENABLE_AIRCOPY
     [DISPLAY_AIRCOPY] = &AIRCOPY_ProcessKeys,
+#endif
+
+#ifdef ENABLE_APRS
+    [DISPLAY_APRS_RX] = &MAIN_ProcessKeys,
 #endif
 };
 
@@ -685,6 +692,11 @@ static void CheckRadioInterrupts(void)
 
         interrupts.__raw = BK4819_ReadRegister(BK4819_REG_02);
 
+#ifdef ENABLE_APRS
+        if (gEeprom.APRS_ON)
+            APRS_HandleRxInterrupts(interrupts.__raw);
+#endif
+
         // 0 = no phase shift
         // 1 = 120deg phase shift
         // 2 = 180deg phase shift
@@ -1031,6 +1043,9 @@ void APP_Update(void)
         && gScanStateDir == SCAN_OFF
         && !gPttIsPressed
         && gCurrentFunction != FUNCTION_POWER_SAVE
+#ifdef ENABLE_APRS
+        && !gEeprom.APRS_ON   // don't toggle VFOs while APRS FSK RX is armed
+#endif
 #ifdef ENABLE_VOICE
         && gVoiceWriteIndex == 0
 #endif
@@ -1081,6 +1096,9 @@ void APP_Update(void)
 #endif
 #ifdef ENABLE_NOAA
             || (gIsNoaaMode && (IS_NOAA_CHANNEL(gEeprom.ScreenChannel[0]) || IS_NOAA_CHANNEL(gEeprom.ScreenChannel[1])))
+#endif
+#ifdef ENABLE_APRS
+            || gEeprom.APRS_ON  // FSK RX capture cannot survive the power-save cycle
 #endif
         ) {
             gBatterySaveCountdown_10ms = battery_save_count_10ms;
@@ -1607,6 +1625,17 @@ void APP_TimeSlice500ms(void)
     ) {
         BACKLIGHT_TurnOff();
     }
+
+#ifdef ENABLE_APRS
+    // APRS task: RX listen upkeep, beacon timer, RX display expiry, TX cooldown.
+    // TX cooldown also runs with listening off so a manual beacon works then.
+    if (gEeprom.APRS_ON)
+        APRS_Task();
+    else {
+        APRS_StopListening();
+        APRS_TxCooldown();
+    }
+#endif
 
 #ifdef ENABLE_FEAT_F4HWN_SLEEP
     if (gSleepModeCountdown_500ms == gSetting_set_off * 120 && gWakeUp) {

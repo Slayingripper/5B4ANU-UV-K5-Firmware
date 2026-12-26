@@ -302,6 +302,15 @@ typedef struct {
     uint8_t               S0_LEVEL;
     uint8_t               S9_LEVEL;
 #endif
+#ifdef ENABLE_APRS
+    bool                  APRS_ON;
+    uint8_t               APRS_INTERVAL;        // minutes, 0 = manual only
+    uint8_t               APRS_SSID;            // 0..15
+    char                  APRS_CALLSIGN[10];    // up to 6 chars, NUL terminated
+    int32_t               APRS_LATITUDE;        // micro-degrees (deg * 1e6)
+    int32_t               APRS_LONGITUDE;       // micro-degrees (deg * 1e6)
+    char                  APRS_COMMENT[32];     // up to 21 chars persisted
+#endif
 } EEPROM_Config_t;
 
 extern EEPROM_Config_t gEeprom;
@@ -329,5 +338,9 @@ void SETTINGS_WriteBuildOptions(void);
 #endif
 #ifdef ENABLE_FEAT_F4HWN
     void SETTINGS_ResetTxLock(void);
+#endif
+#ifdef ENABLE_APRS
+    void SETTINGS_SaveAPRS(void);
+    void SETTINGS_LoadAPRS(void);
 #endif
 #endif

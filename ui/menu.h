@@ -159,6 +159,17 @@ enum
     MENU_F2LONG,
     MENU_MLONG,
     MENU_BATTYP
+#ifdef ENABLE_APRS
+    ,
+    MENU_APRS_ON,
+    MENU_APRS_INTV,
+    MENU_APRS_CALL,
+    MENU_APRS_SSID,
+    MENU_APRS_LOC,
+    MENU_APRS_CMNT,
+    MENU_APRS_TX,
+    MENU_APRS_RX
+#endif
 };
 
 extern const uint8_t FIRST_HIDDEN_MENU_ITEM;
@@ -224,8 +235,9 @@ extern uint8_t           gMenuCursor;
 
 extern int32_t           gSubMenuSelection;
                          
-extern char              edit_original[17];
-extern char              edit[17];
+#define UI_MENU_EDIT_BUF_LEN 32
+extern char              edit_original[UI_MENU_EDIT_BUF_LEN];
+extern char              edit[UI_MENU_EDIT_BUF_LEN];
 extern int               edit_index;
 
 void UI_DisplayMenu(void);

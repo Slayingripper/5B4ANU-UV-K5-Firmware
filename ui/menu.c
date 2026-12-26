@@ -19,6 +19,9 @@
 
 #include "../app/dtmf.h"
 #include "../app/menu.h"
+#ifdef ENABLE_APRS
+    #include "../app/aprs.h"
+#endif
 #include "../bitmaps.h"
 #include "../board.h"
 #include "../dcs.h"
@@ -43,6 +46,16 @@
 const t_menu_item MenuList[] =
 {
 //   text,          menu ID
+#ifdef ENABLE_APRS
+    {"APRS",        MENU_APRS_ON       },
+    {"Intv",        MENU_APRS_INTV     },
+    {"Call",        MENU_APRS_CALL     },
+    {"SSID",        MENU_APRS_SSID     },
+    {"Loc",         MENU_APRS_LOC      },
+    {"Cmnt",        MENU_APRS_CMNT     },
+    {"BEACON",      MENU_APRS_TX       },
+    {"RxMsg",       MENU_APRS_RX       },
+#endif
     {"Step",        MENU_STEP          },
     {"Power",       MENU_TXP           }, // was "TXP"
     {"RxDCS",       MENU_R_DCS         }, // was "R_DCS"
@@ -489,8 +502,8 @@ uint8_t UI_MENU_GetMenuIdx(uint8_t id)
 int32_t gSubMenuSelection;
 
 // edit box
-char    edit_original[17]; // a copy of the text before editing so that we can easily test for changes/difference
-char    edit[17];
+char    edit_original[UI_MENU_EDIT_BUF_LEN]; // a copy of the text before editing so that we can easily test for changes/difference
+char    edit[UI_MENU_EDIT_BUF_LEN];
 int     edit_index;
 
 void UI_DisplayMenu(void)
@@ -1053,6 +1066,54 @@ void UI_DisplayMenu(void)
         case MENU_BATTYP:
             strcpy(String, gSubMenu_BATTYP[gSubMenuSelection]);
             break;
+
+#ifdef ENABLE_APRS
+        case MENU_APRS_ON:
+            strcpy(String, gSubMenu_OFF_ON[gSubMenuSelection]);
+            break;
+
+        case MENU_APRS_INTV:
+            if (gSubMenuSelection == 0)
+                strcpy(String, "OFF");
+            else
+                sprintf(String, "%d\nmin", gSubMenuSelection);
+            break;
+
+        case MENU_APRS_SSID:
+            sprintf(String, "%d", gSubMenuSelection);
+            break;
+
+        case MENU_APRS_TX:
+            strcpy(String, "SEND\nBEACON");
+            break;
+
+        case MENU_APRS_RX:
+            sprintf(String, "%u/%u", APRS_RxUnreadCount(), APRS_RxStoredCount());
+            break;
+
+        case MENU_APRS_CALL:
+            if (gIsInSubMenu && edit_index >= 0)
+                sprintf(String, "%s", edit);
+            else
+                sprintf(String, "%s", gEeprom.APRS_CALLSIGN);
+            break;
+
+        case MENU_APRS_CMNT:
+            if (gIsInSubMenu && edit_index >= 0)
+                sprintf(String, "%.7s\n%.7s\n%.7s", edit, edit + 7, edit + 14);
+            else
+                sprintf(String, "%.7s\n%.7s\n%.7s",
+                        gEeprom.APRS_COMMENT, gEeprom.APRS_COMMENT + 7,
+                        gEeprom.APRS_COMMENT + 14);
+            break;
+
+        case MENU_APRS_LOC:
+            if (gIsInSubMenu && edit_index >= 0)
+                sprintf(String, "%.5s\n%.5s\n%.5s", edit, edit + 5, edit + 10);
+            else
+                APRS_FormatLatLon(String);
+            break;
+#endif
 
         case MENU_F1SHRT:
         case MENU_F1LONG:

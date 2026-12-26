@@ -149,6 +149,20 @@ const uint8_t BITMAP_USB_C[9] =
     0b00011100
 };
 
+// Envelope (mail) icon for unread APRS packets, 9x8, bit0 = top row.
+const uint8_t BITMAP_Mail[9] =
+{
+    0b11111111,
+    0b10000011,
+    0b10000101,
+    0b10001001,
+    0b10010001,
+    0b10001001,
+    0b10000101,
+    0b10000011,
+    0b11111111
+};
+
 #ifdef ENABLE_VOX
     const uint8_t gFontVox[2][6] =
     {

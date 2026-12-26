@@ -38,6 +38,10 @@ enum GUI_DisplayType_t
     DISPLAY_REGA,
 #endif
 
+#ifdef ENABLE_APRS
+    DISPLAY_APRS_RX,
+#endif
+
     DISPLAY_N_ELEM,
     DISPLAY_INVALID = 0xFFu
 };

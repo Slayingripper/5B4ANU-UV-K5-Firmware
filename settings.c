@@ -26,6 +26,9 @@
 #include "misc.h"
 #include "settings.h"
 #include "ui/menu.h"
+#ifdef ENABLE_APRS
+    #include "app/aprs.h"
+#endif
 
 #ifdef ENABLE_FEAT_F4HWN_RESET_CHANNEL
 static const uint32_t gDefaultFrequencyTable[] =
@@ -451,7 +454,131 @@ void SETTINGS_LoadCalibration(void)
         BK4819_WriteRegister(BK4819_REG_3B, 22656 + gEeprom.BK4819_XTAL_FREQ_LOW);
 //      BK4819_WriteRegister(BK4819_REG_3C, gEeprom.BK4819_XTAL_FREQ_HIGH);
     }
+
+    #ifdef ENABLE_APRS
+        SETTINGS_LoadAPRS();
+    #endif
 }
+
+#ifdef ENABLE_APRS
+// APRS configuration lives in two unused 24+16 byte areas:
+//   0x0E28..0x0E3F (between channel attributes and FM channels)
+//   0x0F20..0x0F2F (between scan-list block and AES key)
+// 40-byte logical layout:
+//   [0] magic 0xA5, [1] ON, [2] interval, [3] SSID,
+//   [4..9] callsign (6 chars, space padded), [10..13] lat, [14..17] lon,
+//   [18..38] comment (21 chars), [39] NUL
+#define APRS_EE_A 0x0E28
+#define APRS_EE_B 0x0F20
+
+void SETTINGS_SaveAPRS(void)
+{
+    uint8_t State[40];
+    memset(State, 0, sizeof(State));
+
+    State[0] = 0xA5;
+    State[1] = gEeprom.APRS_ON ? 1 : 0;
+    State[2] = gEeprom.APRS_INTERVAL;
+    State[3] = gEeprom.APRS_SSID & 0x0F;
+    for (uint8_t i = 0; i < 6; i++) {
+        char c = gEeprom.APRS_CALLSIGN[i];
+        if (c == 0)
+            c = ' ';
+        State[4 + i] = (uint8_t)c;
+    }
+    memcpy(&State[10], &gEeprom.APRS_LATITUDE,  sizeof(int32_t));
+    memcpy(&State[14], &gEeprom.APRS_LONGITUDE, sizeof(int32_t));
+    for (uint8_t i = 0; i < 21; i++) {
+        char c = gEeprom.APRS_COMMENT[i];
+        if (c == 0)
+            c = ' ';
+        State[18 + i] = (uint8_t)c;
+    }
+    State[39] = 0;
+
+    EEPROM_WriteBuffer(APRS_EE_A + 0,  &State[0]);
+    EEPROM_WriteBuffer(APRS_EE_A + 8,  &State[8]);
+    EEPROM_WriteBuffer(APRS_EE_A + 16, &State[16]);
+    EEPROM_WriteBuffer(APRS_EE_B + 0,  &State[24]);
+    EEPROM_WriteBuffer(APRS_EE_B + 8,  &State[32]);
+}
+
+static void SETTINGS_DefaultAPRS(void)
+{
+    gEeprom.APRS_ON        = false;
+    gEeprom.APRS_INTERVAL  = 10;
+    gEeprom.APRS_SSID      = 0;
+    strcpy(gEeprom.APRS_CALLSIGN, "N0CALL");
+    gEeprom.APRS_LATITUDE  = 0;
+    gEeprom.APRS_LONGITUDE = 0;
+    strcpy(gEeprom.APRS_COMMENT, "UV-K5 APRS");
+}
+
+void SETTINGS_LoadAPRS(void)
+{
+    uint8_t State[40];
+    EEPROM_ReadBuffer(APRS_EE_A, &State[0],  24);
+    EEPROM_ReadBuffer(APRS_EE_B, &State[24], 16);
+
+    bool valid = (State[0] == 0xA5);
+    if (valid) {
+        // Callsign: 1..6 chars from 0-9/A-Z, space padded
+        uint8_t len = 0;
+        while (len < 6 && State[4 + len] != 0 && State[4 + len] != ' ')
+            len++;
+        if (len == 0)
+            valid = false;
+        for (uint8_t i = 0; i < len && valid; i++) {
+            const uint8_t c = State[4 + i];
+            if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')))
+                valid = false;
+        }
+        // Remaining positions must be spaces or zero
+        for (uint8_t i = len; i < 6 && valid; i++) {
+            if (State[4 + i] != ' ' && State[4 + i] != 0)
+                valid = false;
+        }
+    }
+
+    if (!valid) {
+        SETTINGS_DefaultAPRS();
+        SETTINGS_SaveAPRS();
+        return;
+    }
+
+    gEeprom.APRS_ON       = (State[1] == 1);
+    gEeprom.APRS_INTERVAL = (State[2] <= 60) ? State[2] : 10;
+    gEeprom.APRS_SSID     = State[3] & 0x0F;
+
+    memset(gEeprom.APRS_CALLSIGN, 0, sizeof(gEeprom.APRS_CALLSIGN));
+    uint8_t clen = 0;
+    while (clen < 6 && State[4 + clen] != ' ' && State[4 + clen] != 0) {
+        gEeprom.APRS_CALLSIGN[clen] = (char)State[4 + clen];
+        clen++;
+    }
+
+    memcpy(&gEeprom.APRS_LATITUDE,  &State[10], sizeof(int32_t));
+    memcpy(&gEeprom.APRS_LONGITUDE, &State[14], sizeof(int32_t));
+    if (gEeprom.APRS_LATITUDE  >  90000000) gEeprom.APRS_LATITUDE  =  90000000;
+    if (gEeprom.APRS_LATITUDE  < -90000000) gEeprom.APRS_LATITUDE  = -90000000;
+    if (gEeprom.APRS_LONGITUDE >  180000000) gEeprom.APRS_LONGITUDE =  180000000;
+    if (gEeprom.APRS_LONGITUDE < -180000000) gEeprom.APRS_LONGITUDE = -180000000;
+
+    memset(gEeprom.APRS_COMMENT, 0, sizeof(gEeprom.APRS_COMMENT));
+    uint8_t comlen = 0;
+    for (uint8_t i = 0; i < 21; i++) {
+        const char c = (char)State[18 + i];
+        if (c < 32 || c > 126)
+            break;
+        gEeprom.APRS_COMMENT[i] = c;
+        comlen = (uint8_t)(i + 1);
+    }
+    while (comlen > 0 && gEeprom.APRS_COMMENT[comlen - 1] == ' ')
+        gEeprom.APRS_COMMENT[--comlen] = 0;
+    if (comlen == 0)
+        strcpy(gEeprom.APRS_COMMENT, "UV-K5 APRS");
+}
+#endif
 
 uint32_t SETTINGS_FetchChannelFrequency(const int channel)
 {

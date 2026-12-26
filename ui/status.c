@@ -21,6 +21,9 @@
     #include "app/fm.h"
 #endif
 #include "app/scanner.h"
+#ifdef ENABLE_APRS
+    #include "app/aprs.h"
+#endif
 #include "bitmaps.h"
 #include "driver/keyboard.h"
 #include "driver/st7565.h"
@@ -242,6 +245,12 @@ void UI_DisplayStatus()
     else if (gChargingWithTypeC) {
         src = BITMAP_USB_C;
         size = sizeof(BITMAP_USB_C);
+    }
+    #endif
+    #ifdef ENABLE_APRS
+    else if (APRS_RxUnreadCount() > 0) { // unread APRS mail
+        src = BITMAP_Mail;
+        size = sizeof(BITMAP_Mail);
     }
     #endif
 
